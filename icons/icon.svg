@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="50%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- Background rounded squircle -->
+  <rect width="512" height="512" rx="128" fill="url(#bgGrad)"/>
+
+  <!-- Subtle glow pattern -->
+  <circle cx="100" cy="90" r="140" fill="#60a5fa" opacity="0.25" filter="blur(20px)"/>
+  <circle cx="420" cy="430" r="160" fill="#1d4ed8" opacity="0.4" filter="blur(30px)"/>
+
+  <!-- Main Ledger / Note Book Board -->
+  <g filter="url(#shadow)">
+    <!-- Main Card Body -->
+    <rect x="96" y="100" width="320" height="320" rx="36" fill="url(#cardGrad)"/>
+    
+    <!-- Top Ledger Header Strip -->
+    <path d="M 96,136 C 96,116 116,100 136,100 L 376,100 C 396,100 416,116 416,136 L 416,170 L 96,170 Z" fill="#0f172a"/>
+    
+    <!-- Spiral Ring Binder Holes -->
+    <circle cx="160" cy="100" r="12" fill="#3b82f6"/>
+    <circle cx="256" cy="100" r="12" fill="#3b82f6"/>
+    <circle cx="352" cy="100" r="12" fill="#3b82f6"/>
+
+    <!-- Ledger Content Lines -->
+    <rect x="136" y="210" width="160" height="18" rx="9" fill="#94a3b8"/>
+    <rect x="330" y="210" width="46" height="18" rx="9" fill="#3b82f6"/>
+    
+    <rect x="136" y="250" width="130" height="18" rx="9" fill="#cbd5e1"/>
+    <rect x="330" y="250" width="46" height="18" rx="9" fill="#3b82f6"/>
+
+    <rect x="136" y="290" width="145" height="18" rx="9" fill="#cbd5e1"/>
+    <rect x="330" y="290" width="46" height="18" rx="9" fill="#3b82f6"/>
+
+    <!-- Divider Line -->
+    <line x1="136" y1="334" x2="376" y2="334" stroke="#e2e8f0" stroke-width="3" stroke-dasharray="6,6"/>
+
+    <!-- Total Badge Box (Floating green pill) -->
+    <g transform="translate(230, 345)">
+      <rect x="0" y="0" width="160" height="52" rx="26" fill="url(#accentGrad)"/>
+      <text x="80" y="32" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="900" fill="#ffffff" text-anchor="middle">Rp KASBON</text>
+    </g>
+  </g>
+</svg>
+

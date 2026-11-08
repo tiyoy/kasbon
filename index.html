@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>KasbonTracker - Pencatat Kasbon & Rekap Mingguan</title>
+  
+  <!-- PWA Metadata -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="KasbonTracker">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="alternate icon" type="image/png" href="./icons/icon-192.png">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- FontAwesome Icons CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- Canvas Confetti for celebrate payoff -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-full flex flex-col font-sans transition-colors duration-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container"></div>
+
+  <!-- App Header -->
+  <header id="app-header" class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 safe-top">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+          <i class="fa-solid fa-receipt text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
+            <span id="header-shop-title">KasbonTracker</span>
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300">PWA</span>
+          </h1>
+          <p id="header-period-indicator" class="text-xs text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 mt-0.5">
+            <i class="fa-regular fa-calendar-check text-[11px] text-blue-500"></i>
+            <span id="header-date-text">Memuat tanggal...</span>
+            <span class="text-slate-300 dark:text-slate-600">•</span>
+            <span id="header-week-badge" class="px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-[10px] font-bold text-blue-600 dark:text-blue-400">Minggu 45</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-1.5">
+        <!-- Offline Indicator Badge (shows when offline) -->
+        <span id="badge-offline-status" class="hidden items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+          <i class="fa-solid fa-wifi-slash text-[9px]"></i> Offline
+        </span>
+
+        <!-- PWA Install Button (hidden until prompt triggers) -->
+        <button id="btn-install-pwa" class="hidden items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 transition shadow-sm">
+          <i class="fa-solid fa-download"></i>
+          <span>Install</span>
+        </button>
+
+        <!-- Help / Parser syntax button -->
+        <button id="btn-help-parser" title="Panduan Smart Parser" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i class="fa-solid fa-circle-question text-lg"></i>
+        </button>
+
+        <!-- Dark / Light mode toggle -->
+        <button id="btn-theme-toggle" title="Ganti Tema" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i id="theme-toggle-icon" class="fa-solid fa-moon text-lg"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-2xl w-full mx-auto px-4 py-4 pb-bottom-nav">
+
+    <!-- ============================================== -->
+    <!-- TAB 1: KASBON (HOME / DAFTAR ORANG & TRANSAKSI) -->
+    <!-- ============================================== -->
+    <section id="tab-kasbon" class="tab-content active space-y-4">
+      
+      <!-- Summary Banner Cards (PRD Section 4) -->
+      <div class="grid grid-cols-2 gap-3">
+        <!-- Total Kasbon Aktif -->
+        <div class="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-4 text-white shadow-lg shadow-blue-600/20 col-span-2 sm:col-span-1">
+          <div class="flex items-center justify-between opacity-85 text-xs font-medium mb-1">
+            <span>Total Kasbon Aktif</span>
+            <i class="fa-solid fa-clock-rotate-left"></i>
+          </div>
+          <div id="stat-total-active" class="text-2xl font-black tracking-tight">Rp 0</div>
+          <div class="text-[11px] opacity-85 mt-1 flex items-center justify-between">
+            <span><span id="stat-debtor-count">0 orang</span> belum lunas</span>
+            <span class="text-teal-200 font-semibold" id="stat-deposit-info">Depo: Rp 0</span>
+          </div>
+        </div>
+
+        <!-- Total Terbayar -->
+        <div class="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl p-4 shadow-sm col-span-2 sm:col-span-1">
+          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium mb-1">
+            <span>Total Terbayar</span>
+            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+          </div>
+          <div id="stat-total-paid" class="text-2xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">Rp 0</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            Tercatat lunas & terverifikasi
+          </div>
+        </div>
+      </div>
+
+      <!-- Search & Status Filter -->
+      <div class="space-y-2.5">
+        <!-- Search bar -->
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+          <input 
+            type="text" 
+            id="search-person-input" 
+            placeholder="Cari nama orang atau kontak..." 
+            class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+          >
+          <button id="btn-clear-search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <!-- Filter Pills -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-semibold gap-2">
+          <span class="text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[11px]">Daftar Kasbon</span>
+          <div class="flex flex-wrap gap-1 bg-slate-200/70 dark:bg-slate-800/80 p-0.5 rounded-lg" id="filter-status-group">
+            <button data-filter="ALL" class="filter-btn active px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-700 shadow-xs">
+              Semua (<span id="count-all">0</span>)
+            </button>
+            <button data-filter="BELUM_LUNAS" class="filter-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900">
+              Belum Lunas (<span id="count-unpaid">0</span>)
+            </button>
+            <button data-filter="DEPOSIT" class="filter-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900">
+              Deposito (<span id="count-deposit">0</span>)
+            </button>
+            <button data-filter="LUNAS" class="filter-btn px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900">
+              Lunas (<span id="count-paid">0</span>)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contact Kasbon Cards Container -->
+      <div id="persons-list-container" class="space-y-3">
+        <!-- Rendered dynamically by js/ui.js -->
+      </div>
+    </section>
+
+    <!-- ============================================== -->
+    <!-- TAB 2: REKAP MINGGUAN & BULANAN                -->
+    <!-- ============================================== -->
+    <section id="tab-rekap" class="tab-content space-y-4">
+      
+      <!-- Rekap Mode Switcher (Mingguan vs Bulanan) -->
+      <div class="grid grid-cols-2 gap-2 bg-slate-200/70 dark:bg-slate-800 p-1 rounded-xl">
+        <button id="rekap-mode-weekly" class="rekap-mode-btn active py-2 rounded-lg font-bold text-xs text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-700 shadow-xs flex items-center justify-center gap-1.5 transition">
+          <i class="fa-solid fa-calendar-week"></i>
+          <span>Rekap Mingguan</span>
+        </button>
+        <button id="rekap-mode-monthly" class="rekap-mode-btn py-2 rounded-lg font-bold text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 flex items-center justify-center gap-1.5 transition">
+          <i class="fa-solid fa-calendar-days"></i>
+          <span>Rekap Bulanan</span>
+        </button>
+      </div>
+
+      <!-- Stepper Navigation (Week / Month) -->
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <button id="btn-prev-week" class="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-650 transition active:scale-95" title="Periode Sebelumnya">
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <div class="text-center">
+            <h2 id="rekap-week-title" class="font-bold text-slate-900 dark:text-white text-base">Minggu 45 (2026)</h2>
+            <p id="rekap-week-range" class="text-xs text-slate-500 dark:text-slate-400 font-medium">2 November - 8 November 2026</p>
+          </div>
+          <button id="btn-next-week" class="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-650 transition active:scale-95" title="Periode Selanjutnya">
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-700">
+          <button id="btn-current-week" class="text-xs font-semibold px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 hover:bg-blue-100 transition">
+            <i class="fa-solid fa-calendar-day mr-1"></i> <span id="btn-current-label">Minggu Ini</span>
+          </button>
+          <button id="btn-csv-rekap" class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-100 transition">
+            <i class="fa-solid fa-file-excel mr-1"></i> Ekspor Excel
+          </button>
+          <button id="btn-print-rekap" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition">
+            <i class="fa-solid fa-print mr-1"></i> Cetak / PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Weekly Stats Cards -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-center">
+          <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Kasbon Baru</div>
+          <div id="stat-week-debt" class="text-base font-bold text-rose-600 dark:text-rose-400 mt-0.5">Rp 0</div>
+        </div>
+        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-center">
+          <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Pembayaran</div>
+          <div id="stat-week-payment" class="text-base font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">Rp 0</div>
+        </div>
+        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-center">
+          <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Selisih Net</div>
+          <div id="stat-week-net" class="text-base font-bold text-blue-600 dark:text-blue-400 mt-0.5">Rp 0</div>
+        </div>
+      </div>
+
+      <!-- Weekly Daily Breakdown Chart (Senin - Minggu) -->
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm space-y-2">
+        <div class="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
+          <span>Aktivitas Kasbon Harian</span>
+          <span class="text-[10px] font-normal text-slate-400">Senin s/d Minggu</span>
+        </div>
+        <div id="weekly-daily-chart" class="grid grid-cols-7 gap-1.5 pt-4 items-end h-32">
+          <!-- 7 day bars populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Per-Person Weekly Billing List -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <span>Rincian Tagihan Per Orang</span>
+          <span id="rekap-people-count" class="text-slate-400 font-normal">0 orang</span>
+        </div>
+
+        <div id="rekap-list-container" class="space-y-3">
+          <!-- Rendered dynamically by js/ui.js -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ============================================== -->
+    <!-- TAB 3: RANKING (LEADERBOARD & STATISTIK KASBON) -->
+    <!-- ============================================== -->
+    <section id="tab-ranking" class="tab-content space-y-4">
+      
+      <!-- Hero Banner Ranking -->
+      <div class="bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 rounded-2xl p-4 text-white shadow-lg shadow-orange-500/20 relative overflow-hidden">
+        <div class="relative z-10 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-1.5 text-amber-100 text-xs font-semibold uppercase tracking-wider mb-1">
+              <i class="fa-solid fa-crown text-amber-200"></i>
+              <span>Leaderboard Kasbon</span>
+            </div>
+            <h2 class="text-xl font-black tracking-tight">Peringkat & Statistik</h2>
+            <p class="text-xs text-amber-100/90 mt-0.5">Pantau debitur terbesar, ketertiban bayar, dan sultan deposito</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center text-2xl shadow-inner">
+            🏆
+          </div>
+        </div>
+      </div>
+
+      <!-- Highlight Stats 3 Mini Cards -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 shadow-xs text-center">
+          <div class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Debitur Utama</div>
+          <div id="rank-stat-top-debtor" class="text-xs font-bold text-rose-600 dark:text-rose-400 truncate mt-0.5">-</div>
+          <div id="rank-stat-top-debt-val" class="text-[11px] font-black text-slate-800 dark:text-slate-100 mt-0.5">Rp 0</div>
+        </div>
+        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 shadow-xs text-center">
+          <div class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Top Pembayar</div>
+          <div id="rank-stat-top-payer" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 truncate mt-0.5">-</div>
+          <div id="rank-stat-top-paid-val" class="text-[11px] font-black text-slate-800 dark:text-slate-100 mt-0.5">Rp 0</div>
+        </div>
+        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 shadow-xs text-center">
+          <div class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Rasio Toko</div>
+          <div id="rank-stat-recovery-rate" class="text-xs font-black text-blue-600 dark:text-blue-400 mt-0.5">0%</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Tingkat Lunas</div>
+        </div>
+      </div>
+
+      <!-- Filter Kategori Ranking -->
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-1.5 shadow-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs font-semibold">
+          <button id="rank-sort-debt" data-sort="DEBT_DESC" class="rank-sort-btn active py-2 px-2 rounded-xl bg-blue-600 text-white flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-fire text-amber-300"></i>
+            <span>Kasbon Terbesar</span>
+          </button>
+          <button id="rank-sort-paid" data-sort="PAID_DESC" class="rank-sort-btn py-2 px-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-award text-emerald-500"></i>
+            <span>Top Pembayar</span>
+          </button>
+          <button id="rank-sort-deposit" data-sort="DEPOSIT_DESC" class="rank-sort-btn py-2 px-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-piggy-bank text-purple-500"></i>
+            <span>Sultan Deposito</span>
+          </button>
+          <button id="rank-sort-active" data-sort="TRANSACTIONS_DESC" class="rank-sort-btn py-2 px-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-bolt text-amber-500"></i>
+            <span>Paling Sering</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Visual Podium Top 3 -->
+      <div id="ranking-podium-container" class="bg-gradient-to-b from-slate-50 to-white dark:from-slate-800 dark:to-slate-850 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm">
+        <!-- Rendered dynamically by ui.js -->
+      </div>
+
+      <!-- Search in Ranking -->
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+        <input 
+          type="text" 
+          id="search-ranking-input" 
+          placeholder="Cari nama pada ranking..." 
+          class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 text-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition shadow-xs"
+        >
+      </div>
+
+      <!-- Full Ranking List -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-1">
+          <span id="ranking-list-title">Semua Peringkat</span>
+          <span id="ranking-people-count" class="text-slate-400 font-normal">0 orang</span>
+        </div>
+        <div id="ranking-list-container" class="space-y-2.5">
+          <!-- Rendered dynamically by js/ui.js -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ============================================== -->
+    <!-- TAB 4: PENGATURAN & DATA (SETTINGS & BACKUP)    -->
+    <!-- ============================================== -->
+    <section id="tab-pengaturan" class="tab-content space-y-4">
+      
+      <!-- Card: Profil Usaha / Warung -->
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm space-y-3">
+        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+          <i class="fa-solid fa-store text-blue-600 dark:text-blue-400"></i>
+          Profil Usaha / Buku Kasbon
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Nama ini akan muncul pada header aplikasi, nota struk belanja, dan kop pesan WhatsApp penagihan.
+        </p>
+        <div class="space-y-2.5 pt-1">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Nama Warung / Usaha / Tim
+            </label>
+            <input 
+              type="text" 
+              id="setting-shop-name" 
+              placeholder="Contoh: Warung Berkah & Kasbon" 
+              class="w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-xs focus:ring-2 focus:ring-blue-500 dark:text-white"
+            >
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Nomor Kontak / WhatsApp Pengelola (Opsional)
+            </label>
+            <input 
+              type="tel" 
+              id="setting-shop-contact" 
+              placeholder="Contoh: 081298765432" 
+              class="w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-xs focus:ring-2 focus:ring-blue-500 dark:text-white"
+            >
+          </div>
+          <button id="btn-save-shop-settings" class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow-sm">
+            <i class="fa-solid fa-floppy-disk"></i>
+            <span>Simpan Profil Usaha</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Card: Data Backup & Restore -->
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm space-y-3">
+        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+          <i class="fa-solid fa-cloud-arrow-up text-blue-600 dark:text-blue-400"></i>
+          Cadangan & Ekspor Data
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Semua catatan kasbon tersimpan aman di browser Anda (offline-first). Ekspor cadangan secara berkala agar tidak hilang jika berganti perangkat.
+        </p>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btn-export-json" class="py-2.5 px-3 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+            <i class="fa-solid fa-file-export"></i>
+            <span>Ekspor JSON</span>
+          </button>
+
+          <label class="py-2.5 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition active:scale-95">
+            <i class="fa-solid fa-file-import"></i>
+            <span>Impor JSON</span>
+            <input type="file" id="file-import-json" accept=".json" class="hidden">
+          </label>
+        </div>
+
+        <button id="btn-export-all-csv" class="w-full py-2.5 px-3 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+          <i class="fa-solid fa-file-excel text-emerald-600 dark:text-emerald-400"></i>
+          <span>Ekspor Semua Transaksi ke Excel / CSV</span>
+        </button>
+
+        <div class="pt-2 border-t border-slate-100 dark:border-slate-700 flex flex-col gap-2">
+          <button id="btn-seed-demo" class="py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 font-medium text-xs flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i>
+            <span>Muat Data Contoh PRD (Mas Erik, Tania, Kang Awan)</span>
+          </button>
+
+          <button id="btn-reset-all" class="py-2 px-3 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-medium text-xs flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>Hapus Semua Data & Reset</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Card: Smart Parser Syntax Guide -->
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm space-y-3">
+        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+          <i class="fa-solid fa-calculator text-indigo-500"></i>
+          Petunjuk Smart Parser Nominal
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Sistem otomatis mengurai ekspresi matematika dan teks bebas saat Anda mencatat kasbon:
+        </p>
+
+        <div class="space-y-2 text-xs">
+          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-200/60 dark:border-slate-700 flex justify-between items-center">
+            <div>
+              <span class="font-mono text-blue-600 dark:text-blue-400 font-semibold">15k + 20k + 35k</span>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Penjumlahan ribuan instan</p>
+            </div>
+            <span class="font-bold text-slate-700 dark:text-slate-200">= Rp 70.000</span>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-200/60 dark:border-slate-700 flex justify-between items-center">
+            <div>
+              <span class="font-mono text-blue-600 dark:text-blue-400 font-semibold">170rb - (15rb x 5) - 22rb</span>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Perhitungan kurung & perkalian</p>
+            </div>
+            <span class="font-bold text-slate-700 dark:text-slate-200">= Rp 73.000</span>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-200/60 dark:border-slate-700 flex justify-between items-center">
+            <div>
+              <span class="font-mono text-blue-600 dark:text-blue-400 font-semibold">Gorengan 20rb + Dunhill 44rb</span>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Nama item + harga terurai otomatis</p>
+            </div>
+            <span class="font-bold text-slate-700 dark:text-slate-200">= Rp 64.000</span>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-200/60 dark:border-slate-700 flex justify-between items-center">
+            <div>
+              <span class="font-mono text-blue-600 dark:text-blue-400 font-semibold">1.5jt - 500k</span>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Mendukung satuan juta (jt)</p>
+            </div>
+            <span class="font-bold text-slate-700 dark:text-slate-200">= Rp 1.000.000</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- App Info & Status -->
+      <div class="text-center py-4 text-xs text-slate-400 dark:text-slate-500 space-y-1">
+        <p class="font-semibold text-slate-500 dark:text-slate-400">KasbonTracker v1.0.0 PWA</p>
+        <p>Aplikasi Pencatat Kasbon & Rekap Mingguan Siap Tagih</p>
+        <div class="flex items-center justify-center gap-3 pt-2 text-[11px]">
+          <span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+            <i class="fa-solid fa-circle text-[8px]"></i> Offline Ready
+          </span>
+          <span class="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
+            <i class="fa-solid fa-shield-halved"></i> Penyimpanan Lokal
+          </span>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ============================================== -->
+  <!-- BOTTOM NAVIGATION BAR (Mobile First)            -->
+  <!-- ============================================== -->
+  <nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 safe-bottom">
+    <div class="max-w-md mx-auto grid grid-cols-5 h-16 items-center px-1">
+      
+      <!-- Nav Button 1: Kasbon -->
+      <button data-tab="tab-kasbon" class="nav-tab-btn active flex flex-col items-center justify-center text-blue-600 dark:text-blue-400 transition" title="Daftar Kasbon">
+        <i class="fa-solid fa-receipt text-lg"></i>
+        <span class="text-[10px] font-semibold mt-1">Kasbon</span>
+      </button>
+
+      <!-- Nav Button 2: Rekap Mingguan & Bulanan -->
+      <button data-tab="tab-rekap" class="nav-tab-btn flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition" title="Rekap & Tagih">
+        <i class="fa-solid fa-chart-pie text-lg"></i>
+        <span class="text-[10px] font-medium mt-1">Rekap</span>
+      </button>
+
+      <!-- Nav Button 3 (CENTER + ACTION): Catat Kasbon / Bayar & Tambah Kontak -->
+      <div class="flex items-center justify-center -mt-5">
+        <button id="btn-nav-center-action" type="button" onclick="window.kasbonApp && window.kasbonApp.ui && window.kasbonApp.ui.openActionSheet()" class="w-12 h-12 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/35 hover:shadow-blue-600/50 hover:scale-105 active:scale-95 transition-all ring-4 ring-white dark:ring-slate-900 focus:outline-hidden cursor-pointer" title="Catat Kasbon / Bayar / Tambah Kontak" aria-label="Aksi Cepat">
+          <i class="fa-solid fa-plus text-xl pointer-events-none"></i>
+        </button>
+      </div>
+
+      <!-- Nav Button 4: Ranking -->
+      <button data-tab="tab-ranking" class="nav-tab-btn flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition" title="Peringkat Kasbon">
+        <i class="fa-solid fa-trophy text-lg"></i>
+        <span class="text-[10px] font-medium mt-1">Ranking</span>
+      </button>
+
+      <!-- Nav Button 5: Pengaturan -->
+      <button data-tab="tab-pengaturan" class="nav-tab-btn flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition" title="Pengaturan">
+        <i class="fa-solid fa-sliders text-lg"></i>
+        <span class="text-[10px] font-medium mt-1">Pengaturan</span>
+      </button>
+
+    </div>
+  </nav>
+
+  <!-- ============================================== -->
+  <!-- MODALS CONTAINER                               -->
+  <!-- ============================================== -->
+
+  <!-- 0. Modal Quick Action Sheet (From Center + Button) -->
+  <div id="modal-nav-action-sheet" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="modal-content bg-white dark:bg-slate-800 w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl border border-slate-200/80 dark:border-slate-700 space-y-3">
+      
+      <div class="w-12 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mb-2 sm:hidden"></div>
+
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-700">
+        <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
+          <i class="fa-solid fa-bolt text-blue-600"></i>
+          <span>Aksi Cepat</span>
+        </h3>
+        <button class="btn-close-modal text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 rounded-full flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Action 1: Catat Kasbon / Belanja Baru -->
+      <button id="btn-sheet-add-kasbon" type="button" onclick="window.kasbonApp && window.kasbonApp.ui && (window.kasbonApp.ui.closeAllModals(), window.kasbonApp.ui.openTransactionModal('DEBT'))" class="w-full p-3.5 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 border border-blue-200 dark:border-blue-900/50 hover:bg-blue-100/60 dark:hover:bg-blue-900/40 flex items-center gap-3.5 transition active:scale-[0.98] text-left cursor-pointer">
+        <div class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0">
+          <i class="fa-solid fa-cart-plus pointer-events-none"></i>
+        </div>
+        <div class="flex-1 min-w-0 pointer-events-none">
+          <div class="font-bold text-slate-900 dark:text-white text-sm">Catat Kasbon Baru</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">Tambah catatan hutang belanja harian</div>
+        </div>
+        <i class="fa-solid fa-chevron-right text-slate-400 text-xs pointer-events-none"></i>
+      </button>
+
+      <!-- Action 2: Catat Pembayaran / Pelunasan -->
+      <button id="btn-sheet-add-payment" type="button" onclick="window.kasbonApp && window.kasbonApp.ui && (window.kasbonApp.ui.closeAllModals(), window.kasbonApp.ui.openTransactionModal('PAYMENT'))" class="w-full p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40 border border-emerald-200 dark:border-emerald-900/50 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/40 flex items-center gap-3.5 transition active:scale-[0.98] text-left cursor-pointer">
+        <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0">
+          <i class="fa-solid fa-hand-holding-dollar pointer-events-none"></i>
+        </div>
+        <div class="flex-1 min-w-0 pointer-events-none">
+          <div class="font-bold text-slate-900 dark:text-white text-sm">Catat Pembayaran</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">Input setoran cicilan atau pelunasan</div>
+        </div>
+        <i class="fa-solid fa-chevron-right text-slate-400 text-xs pointer-events-none"></i>
+      </button>
+
+      <!-- Action 3: Top Up Saldo Deposito -->
+      <button id="btn-sheet-add-deposit" type="button" onclick="window.kasbonApp && window.kasbonApp.ui && (window.kasbonApp.ui.closeAllModals(), window.kasbonApp.ui.openTransactionModal('DEPOSIT'))" class="w-full p-3.5 rounded-2xl bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/40 dark:to-pink-950/40 border border-purple-200 dark:border-purple-900/50 hover:bg-purple-100/60 dark:hover:bg-purple-900/40 flex items-center gap-3.5 transition active:scale-[0.98] text-left cursor-pointer">
+        <div class="w-11 h-11 rounded-xl bg-purple-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0">
+          <i class="fa-solid fa-piggy-bank pointer-events-none"></i>
+        </div>
+        <div class="flex-1 min-w-0 pointer-events-none">
+          <div class="font-bold text-slate-900 dark:text-white text-sm">Top Up Deposito</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">Simpan uang muka / saldo titipan</div>
+        </div>
+        <i class="fa-solid fa-chevron-right text-slate-400 text-xs pointer-events-none"></i>
+      </button>
+
+      <!-- Action 4: Tambah Kontak Baru -->
+      <button id="btn-sheet-add-person" type="button" onclick="window.kasbonApp && window.kasbonApp.ui && (window.kasbonApp.ui.closeAllModals(), window.kasbonApp.ui.openPersonModal())" class="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-750 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-3.5 transition active:scale-[0.98] text-left cursor-pointer">
+        <div class="w-11 h-11 rounded-xl bg-slate-700 dark:bg-slate-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0">
+          <i class="fa-solid fa-user-plus pointer-events-none"></i>
+        </div>
+        <div class="flex-1 min-w-0 pointer-events-none">
+          <div class="font-bold text-slate-900 dark:text-white text-sm">Tambah Kontak Baru</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">Daftarkan pelanggan atau orang baru</div>
+        </div>
+        <i class="fa-solid fa-chevron-right text-slate-400 text-xs pointer-events-none"></i>
+      </button>
+
+      <button class="btn-close-modal w-full py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold text-xs text-center hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+        Batal
+      </button>
+
+    </div>
+  </div>
+
+  <!-- 1. Modal Tambah Kasbon / Pembayaran Transaksi -->
+  <div id="modal-transaction" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="modal-content bg-white dark:bg-slate-800 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto border border-slate-200/80 dark:border-slate-700">
+      
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+        <h3 id="modal-tx-title" class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
+          <i class="fa-solid fa-cart-plus text-blue-600"></i>
+          <span>Catat Kasbon Baru</span>
+        </h3>
+        <button class="btn-close-modal text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 rounded-full flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="form-transaction" class="mt-4 space-y-4">
+        <input type="hidden" id="tx-edit-id" value="">
+
+        <!-- Tipe Transaksi (Kasbon vs Pembayaran vs Deposito) -->
+        <div class="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-750 p-1 rounded-xl">
+          <button type="button" id="tx-type-debt" class="tx-type-btn active py-2 rounded-lg font-semibold text-xs text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-700 shadow-xs flex items-center justify-center gap-1 transition">
+            <i class="fa-solid fa-file-invoice-dollar text-[11px]"></i>
+            <span>Kasbon</span>
+          </button>
+          <button type="button" id="tx-type-payment" class="tx-type-btn py-2 rounded-lg font-semibold text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 flex items-center justify-center gap-1 transition">
+            <i class="fa-solid fa-hand-holding-dollar text-[11px]"></i>
+            <span>Bayar</span>
+          </button>
+          <button type="button" id="tx-type-deposit" class="tx-type-btn py-2 rounded-lg font-semibold text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 flex items-center justify-center gap-1 transition">
+            <i class="fa-solid fa-piggy-bank text-[11px]"></i>
+            <span>Deposito</span>
+          </button>
+        </div>
+
+        <!-- Pilih Nama Orang -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Nama Orang <span class="text-rose-500">*</span>
+          </label>
+          <div class="flex gap-2">
+            <select id="tx-person-select" required class="flex-1 py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-blue-500 dark:text-white">
+              <option value="">-- Pilih Nama --</option>
+            </select>
+            <button type="button" id="btn-quick-new-person" title="Tambah nama baru" class="w-10 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300 flex items-center justify-center text-sm transition">
+              <i class="fa-solid fa-user-plus"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tanggal Transaksi -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Tanggal
+          </label>
+          <div class="relative">
+            <input type="date" id="tx-date-input" required class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-blue-500 dark:text-white">
+          </div>
+        </div>
+
+        <!-- Smart Parser Input Nominal & Formula -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Input Nominal / Ekspresi Cepat <span class="text-rose-500">*</span>
+            </label>
+            <span class="text-[11px] text-blue-600 dark:text-blue-400 cursor-pointer font-medium" id="btn-sample-parser-prompt">
+              <i class="fa-solid fa-sparkles"></i> Contoh Format
+            </span>
+          </div>
+
+          <textarea 
+            id="tx-amount-input" 
+            rows="2" 
+            required 
+            placeholder="Ketik angka atau formula: 15k + 20rb, atau Gorengan 20rb + Dunhill 44rb"
+            class="w-full py-2 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm font-mono focus:ring-2 focus:ring-blue-500 dark:text-white"
+          ></textarea>
+
+          <!-- Quick Preset Buttons -->
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" data-preset="5000" class="preset-chip text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300">
+              +5k
+            </button>
+            <button type="button" data-preset="10000" class="preset-chip text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300">
+              +10k
+            </button>
+            <button type="button" data-preset="20000" class="preset-chip text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300">
+              +20k
+            </button>
+            <button type="button" data-preset="50000" class="preset-chip text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300">
+              +50k
+            </button>
+            <button type="button" data-preset="100000" class="preset-chip text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300">
+              +100k
+            </button>
+            <button type="button" id="btn-multiply-thousand" class="preset-chip text-[11px] font-semibold px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800" title="Jadikan Ribuan (x1000)">
+              x1.000
+            </button>
+          </div>
+
+          <!-- Real-Time Parser Result Card -->
+          <div id="tx-parser-preview" class="mt-2.5 p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-900/60 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] text-blue-600 dark:text-blue-400 font-semibold block">Total Dihitung Otomatis:</span>
+              <span id="tx-parsed-total" class="text-lg font-black text-blue-700 dark:text-blue-300">Rp 0</span>
+            </div>
+            <div id="tx-parsed-badge" class="text-right text-[11px] text-slate-500 dark:text-slate-400">
+              <span class="inline-block px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-medium">Real-time</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Deskripsi / Catatan Item (Auto-suggested from parser) -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Rincian Item / Catatan
+          </label>
+          <input 
+            type="text" 
+            id="tx-desc-input" 
+            placeholder="Contoh: Gorengan, Dunhill, Es Teh" 
+            class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-blue-500 dark:text-white"
+          >
+        </div>
+
+        <!-- Form Action Buttons -->
+        <div class="pt-2 flex gap-2">
+          <button type="button" class="btn-close-modal flex-1 py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 font-semibold text-sm transition">
+            Batal
+          </button>
+          <button type="submit" id="btn-submit-tx" class="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-md shadow-blue-600/20 transition active:scale-95">
+            Simpan Catatan
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- 2. Modal Quick Pelunasan / Bayar Kasbon -->
+  <div id="modal-pelunasan" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="modal-content bg-white dark:bg-slate-800 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto border border-slate-200/80 dark:border-slate-700">
+      
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+        <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
+          <i class="fa-solid fa-hand-holding-dollar text-emerald-500"></i>
+          <span>Pelunasan Kasbon</span>
+        </h3>
+        <button class="btn-close-modal text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 rounded-full flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="form-pelunasan" class="mt-4 space-y-4">
+        <input type="hidden" id="pelunasan-person-id" value="">
+
+        <div class="p-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40 border border-emerald-200 dark:border-emerald-800">
+          <span class="text-xs text-emerald-700 dark:text-emerald-300 font-semibold block" id="pelunasan-person-name">Nama Orang</span>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Sisa Kasbon Saat Ini:</div>
+          <div id="pelunasan-current-balance" class="text-2xl font-black text-emerald-700 dark:text-emerald-300 mt-1">Rp 0</div>
+        </div>
+
+        <!-- Quick 1-Click Lunas Full & 50% Options -->
+        <div class="flex gap-2">
+          <button type="button" id="btn-pay-full" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm flex items-center justify-center gap-1.5 transition active:scale-95">
+            <i class="fa-solid fa-check-double"></i>
+            <span>Lunas Total (100%)</span>
+          </button>
+          <button type="button" id="btn-pay-half" class="flex-1 py-2 px-3 rounded-xl bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+            <i class="fa-solid fa-divide"></i>
+            <span>Bayar 50% (Setengah)</span>
+          </button>
+        </div>
+
+        <!-- Quick Payment Amount Chips -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] text-slate-400 font-medium">Nominal cepat:</span>
+          <button type="button" data-pay-preset="10000" class="pay-preset-chip text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300 transition active:scale-95">+10k</button>
+          <button type="button" data-pay-preset="20000" class="pay-preset-chip text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300 transition active:scale-95">+20k</button>
+          <button type="button" data-pay-preset="50000" class="pay-preset-chip text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300 transition active:scale-95">+50k</button>
+          <button type="button" data-pay-preset="100000" class="pay-preset-chip text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300 transition active:scale-95">+100k</button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Nominal Pembayaran <span class="text-rose-500">*</span>
+          </label>
+          <input 
+            type="text" 
+            id="pelunasan-amount-input" 
+            required 
+            placeholder="Contoh: 50k atau 50000" 
+            class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm font-mono focus:ring-2 focus:ring-emerald-500 dark:text-white"
+          >
+          <p id="pelunasan-amount-preview" class="text-xs text-emerald-600 dark:text-emerald-400 font-bold mt-1.5">Rp 0</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Tanggal Pembayaran
+          </label>
+          <input type="date" id="pelunasan-date-input" required class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 dark:text-white">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Keterangan (Opsional)
+          </label>
+          <input type="text" id="pelunasan-note-input" placeholder="Contoh: Transfer BCA / Tunai di warung" class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 dark:text-white">
+        </div>
+
+        <div class="pt-2 flex gap-2">
+          <button type="button" class="btn-close-modal flex-1 py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 font-semibold text-sm transition">
+            Batal
+          </button>
+          <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md shadow-emerald-600/20 transition active:scale-95">
+            Simpan Pelunasan
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- Modal Top Up Deposito Cepat -->
+  <div id="modal-deposit" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="modal-content bg-white dark:bg-slate-800 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl border border-slate-200/80 dark:border-slate-700">
+      
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+        <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
+          <i class="fa-solid fa-piggy-bank text-teal-600"></i>
+          <span>Top Up Saldo Deposito</span>
+        </h3>
+        <button class="btn-close-modal text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 rounded-full flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="form-deposit" class="mt-4 space-y-4">
+        <input type="hidden" id="deposit-person-id" value="">
+
+        <div class="p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800">
+          <span class="text-xs text-teal-700 dark:text-teal-300 font-semibold block" id="deposit-person-name">Nama Orang</span>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Saldo Deposito Saat Ini:</div>
+          <div id="deposit-current-balance" class="text-xl font-black text-teal-700 dark:text-teal-300 mt-1">Rp 0</div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Nominal Deposito / Titip Uang <span class="text-rose-500">*</span>
+          </label>
+          <input 
+            type="text" 
+            id="deposit-amount-input" 
+            required 
+            placeholder="Contoh: 100k atau 100000" 
+            class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm font-mono focus:ring-2 focus:ring-teal-500 dark:text-white"
+          >
+          <p id="deposit-amount-preview" class="text-xs text-teal-600 dark:text-teal-400 font-bold mt-1.5">Rp 0</p>
+          
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" data-depo-preset="50000" class="depo-preset-chip text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300 transition active:scale-95">+50k</button>
+            <button type="button" data-depo-preset="100000" class="depo-preset-chip text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300 transition active:scale-95">+100k</button>
+            <button type="button" data-depo-preset="200000" class="depo-preset-chip text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300 transition active:scale-95">+200k</button>
+            <button type="button" data-depo-preset="500000" class="depo-preset-chip text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300 transition active:scale-95">+500k</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Tanggal
+          </label>
+          <input type="date" id="deposit-date-input" required class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-teal-500 dark:text-white">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Catatan (Opsional)
+          </label>
+          <input type="text" id="deposit-note-input" placeholder="Contoh: Titip uang belanja bulanan" class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-teal-500 dark:text-white">
+        </div>
+
+        <div class="pt-2 flex gap-2">
+          <button type="button" class="btn-close-modal flex-1 py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 font-semibold text-sm transition">
+            Batal
+          </button>
+          <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-md shadow-teal-600/20 transition active:scale-95">
+            Simpan Deposito
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- 3. Modal Tambah / Edit Kontak -->
+  <div id="modal-person" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="modal-content bg-white dark:bg-slate-800 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl border border-slate-200/80 dark:border-slate-700">
+      
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+        <h3 id="modal-person-title" class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
+          <i class="fa-solid fa-user-plus text-blue-600"></i>
+          <span>Tambah Orang Baru</span>
+        </h3>
+        <button class="btn-close-modal text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 rounded-full flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="form-person" class="mt-4 space-y-4">
+        <input type="hidden" id="person-edit-id" value="">
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Nama Lengkap / Panggilan <span class="text-rose-500">*</span>
+          </label>
+          <input 
+            type="text" 
+            id="person-name-input" 
+            required 
+            placeholder="Contoh: Mas Erik, Bu Santi, Kang Awan" 
+            class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-blue-500 dark:text-white"
+          >
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Nomor WhatsApp (Opsional)
+          </label>
+          <input 
+            type="tel" 
+            id="person-phone-input" 
+            placeholder="Contoh: 081234567890" 
+            class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-blue-500 dark:text-white"
+          >
+          <p class="text-[11px] text-slate-400 mt-1">Untuk langsung kirim rekap tagihan kasbon via WhatsApp</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Catatan Tambahan (Opsional)
+          </label>
+          <input 
+            type="text" 
+            id="person-notes-input" 
+            placeholder="Contoh: Langganan kopi, divisi IT, warung depan" 
+            class="w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-blue-500 dark:text-white"
+          >
+        </div>
+
+        <div class="pt-2 flex gap-2">
+          <button type="button" class="btn-close-modal flex-1 py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 font-semibold text-sm transition">
+            Batal
+          </button>
+          <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-md shadow-blue-600/20 transition active:scale-95">
+            Simpan Kontak
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- 4. Modal Detail Riwayat Kontak (Full Ledger History per Person) -->
+  <div id="modal-person-detail" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="modal-content bg-white dark:bg-slate-800 w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[92vh] flex flex-col border border-slate-200/80 dark:border-slate-700">
+      
+      <!-- Detail Header -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+        <div class="flex items-center gap-3">
+          <div id="detail-avatar" class="w-11 h-11 rounded-2xl bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold text-lg flex items-center justify-center">
+            E
+          </div>
+          <div>
+            <h3 id="detail-person-name" class="font-bold text-slate-900 dark:text-white text-base leading-tight">Nama Orang</h3>
+            <p id="detail-person-phone" class="text-xs text-slate-500 dark:text-slate-400">08123456789</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="detail-btn-edit-person" title="Edit Kontak" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+            <i class="fa-solid fa-pen-to-square"></i>
+          </button>
+          <button id="detail-btn-delete-person" title="Hapus Kontak" class="w-8 h-8 rounded-lg flex items-center justify-center text-rose-400 hover:text-rose-600 dark:hover:text-rose-300">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+          <button class="btn-close-modal text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Ledger Balance Highlight -->
+      <div class="my-3 p-3 rounded-2xl bg-slate-100 dark:bg-slate-750 grid grid-cols-3 gap-2 text-center">
+        <div>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Sisa Kasbon</span>
+          <div id="detail-balance-value" class="text-base font-black text-rose-600 dark:text-rose-400">Rp 0</div>
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Saldo Deposito</span>
+          <div id="detail-deposit-value" class="text-base font-black text-teal-600 dark:text-teal-400">Rp 0</div>
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Total Bayar</span>
+          <div id="detail-paid-value" class="text-base font-black text-emerald-600 dark:text-emerald-400">Rp 0</div>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons for this Person -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-3">
+        <button id="detail-btn-add-kasbon" class="py-2 px-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center justify-center gap-1 shadow-sm transition active:scale-95">
+          <i class="fa-solid fa-plus text-[10px]"></i>
+          <span>+ Kasbon</span>
+        </button>
+        <button id="detail-btn-add-deposit" class="py-2 px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs flex items-center justify-center gap-1 shadow-sm transition active:scale-95">
+          <i class="fa-solid fa-piggy-bank text-[10px]"></i>
+          <span>+ Deposito</span>
+        </button>
+        <button id="detail-btn-pay" class="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1 shadow-sm transition active:scale-95">
+          <i class="fa-solid fa-hand-holding-dollar text-[10px]"></i>
+          <span>Bayar</span>
+        </button>
+        <button id="detail-btn-receipt" class="py-2 px-2 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 font-semibold text-xs flex items-center justify-center gap-1 border border-indigo-200 dark:border-indigo-800 transition active:scale-95" title="Lihat & Cetak Nota Struk">
+          <i class="fa-solid fa-receipt text-xs"></i>
+          <span>Struk</span>
+        </button>
+        <button id="detail-btn-wa" class="py-2 px-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 font-semibold text-xs flex items-center justify-center gap-1 border border-emerald-200 dark:border-emerald-800 transition active:scale-95">
+          <i class="fa-brands fa-whatsapp text-xs"></i>
+          <span>Kirim WA</span>
+        </button>
+      </div>
+
+      <!-- Transaction History Header & Filter -->
+      <div class="flex items-center justify-between pb-1">
+        <h4 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Riwayat Transaksi</h4>
+        <div class="flex flex-wrap gap-1 bg-slate-200/60 dark:bg-slate-750 p-0.5 rounded-lg text-[10px] font-semibold">
+          <button data-detail-filter="ALL" class="detail-filter-btn active px-2 py-0.5 rounded bg-white dark:bg-slate-700 shadow-xs text-slate-700 dark:text-slate-200">Semua</button>
+          <button data-detail-filter="DEBT" class="detail-filter-btn px-2 py-0.5 rounded text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">Kasbon (+)</button>
+          <button data-detail-filter="PAYMENT" class="detail-filter-btn px-2 py-0.5 rounded text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">Bayar (-)</button>
+          <button data-detail-filter="DEPOSIT" class="detail-filter-btn px-2 py-0.5 rounded text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">Deposito (★)</button>
+        </div>
+      </div>
+
+      <!-- Transaction History List -->
+      <div class="flex-1 overflow-y-auto space-y-2 pr-1 mt-2">
+        <div id="detail-tx-list" class="space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 5. Modal Bagikan WhatsApp Preview -->
+  <div id="modal-wa-share" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="modal-content bg-white dark:bg-slate-800 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl border border-slate-200/80 dark:border-slate-700">
+      
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+        <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
+          <i class="fa-brands fa-whatsapp text-emerald-500 text-lg"></i>
+          <span>Kirim Rekap Tagihan via WhatsApp</span>
+        </h3>
+        <button class="btn-close-modal text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 rounded-full flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-3">
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Format pesan teks siap dikirim langsung ke WhatsApp penerima:
+        </p>
+
+        <textarea 
+          id="wa-preview-text" 
+          rows="7" 
+          readonly 
+          class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-750 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none"
+        ></textarea>
+
+        <div class="flex gap-2">
+          <button id="btn-copy-wa-text" class="flex-1 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+            <i class="fa-solid fa-copy"></i>
+            <span>Salin Teks</span>
+          </button>
+          <a id="btn-open-wa-link" href="#" target="_blank" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition active:scale-95 text-center">
+            <i class="fa-brands fa-whatsapp text-base"></i>
+            <span>Buka WhatsApp</span>
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Modal Nota / Struk Digital -->
+  <div id="modal-receipt" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="modal-content bg-white dark:bg-slate-800 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[92vh] flex flex-col border border-slate-200/80 dark:border-slate-700">
+      
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+        <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
+          <i class="fa-solid fa-receipt text-indigo-500"></i>
+          <span>Nota / Struk Digital</span>
+        </h3>
+        <button class="btn-close-modal text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 rounded-full flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Thermal Paper View -->
+      <div class="my-3 p-4 rounded-xl bg-amber-50/50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 font-mono text-xs text-slate-800 dark:text-slate-200 overflow-y-auto max-h-[50vh] whitespace-pre-wrap select-all leading-relaxed" id="receipt-text-preview">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button id="btn-copy-receipt" class="py-2.5 px-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-1 transition active:scale-95">
+          <i class="fa-solid fa-copy"></i>
+          <span>Salin Teks</span>
+        </button>
+        <button id="btn-download-receipt-img" class="py-2.5 px-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 font-semibold text-xs flex items-center justify-center gap-1 transition active:scale-95">
+          <i class="fa-solid fa-image"></i>
+          <span>Unduh Gambar</span>
+        </button>
+        <button id="btn-print-receipt" class="py-2.5 px-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center justify-center gap-1 shadow-sm transition active:scale-95">
+          <i class="fa-solid fa-print"></i>
+          <span>Cetak</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 6. Modal Konfirmasi Hapus Data / Transaksi -->
+  <div id="modal-confirm" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="modal-content bg-white dark:bg-slate-800 w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl border border-slate-200/80 dark:border-slate-700 text-center">
+      <div class="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xl mx-auto mb-3">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <h3 id="confirm-title" class="font-bold text-slate-900 dark:text-white text-base">Konfirmasi Hapus</h3>
+      <p id="confirm-message" class="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+        Apakah Anda yakin ingin menghapus data ini? Tindakan ini tidak dapat dibatalkan.
+      </p>
+
+      <div class="mt-5 flex gap-2">
+        <button type="button" class="btn-close-modal flex-1 py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 font-semibold text-sm transition">
+          Batal
+        </button>
+        <button type="button" id="btn-confirm-yes" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-md shadow-rose-600/20 transition active:scale-95">
+          Ya, Hapus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Scripts -->
+  <script src="./js/parser.js"></script>
+  <script src="./js/db.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
+
