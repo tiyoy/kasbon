@@ -3,7 +3,9 @@
  * Enables offline caching, instant loading, and PWA capabilities.
  */
 
-const CACHE_NAME = 'kasbontracker-cache-v2';
+// Naikkan angka versi ini setiap ada perubahan file supaya cache lama dibuang.
+const CACHE_VERSION = 'v3';
+const CACHE_NAME = `kasbontracker-cache-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
   './',
@@ -23,7 +25,8 @@ const STATIC_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
+      // cache: 'reload' = ambil langsung dari server, bukan dari cache HTTP browser
+      return cache.addAll(STATIC_ASSETS.map((url) => new Request(url, { cache: 'reload' })));
     }).then(() => self.skipWaiting())
   );
 });
@@ -53,7 +56,7 @@ self.addEventListener('fetch', (event) => {
   // Handle local app files: Cache first, fallback to network
   if (url.origin === location.origin) {
     event.respondWith(
-      caches.match(event.request).then((cachedResponse) => {
+      caches.open(CACHE_NAME).then((c) => c.match(event.request)).then((cachedResponse) => {
         if (cachedResponse) {
           // Fetch updated version in background
           fetch(event.request).then((networkResponse) => {
@@ -85,7 +88,7 @@ self.addEventListener('fetch', (event) => {
 
   // Handle external assets (Tailwind CDN, FontAwesome/Lucide CDN, etc.)
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
+    caches.open(CACHE_NAME).then((c) => c.match(event.request)).then((cachedResponse) => {
       if (cachedResponse) return cachedResponse;
 
       return fetch(event.request).then((networkResponse) => {
