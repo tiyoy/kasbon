@@ -33,9 +33,12 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Bottom Nav bar spacer so content isn't covered */
-.pb-bottom-nav {
-  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+/* Bottom Nav bar spacer so content isn't covered.
+   Pakai !important + selector lebih spesifik karena Tailwind CDN menyuntik
+   <style> setelah file ini, sehingga utility `py-4` pada <main> sebelumnya
+   menimpa padding-bottom dan konten terakhir tertutup navbar. */
+main.pb-bottom-nav {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 /* Smooth modal transition */
