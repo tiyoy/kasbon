@@ -18,10 +18,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2. Register Service Worker for Offline PWA
   if ('serviceWorker' in navigator) {
+    // Kalau SW baru mengambil alih, muat ulang sekali agar langsung pakai file terbaru
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    });
+
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js')
         .then((reg) => {
           console.log('[KasbonTracker] Service Worker registered with scope:', reg.scope);
+          reg.update(); // cek versi SW terbaru setiap app dibuka
         })
         .catch((err) => {
           console.warn('[KasbonTracker] Service Worker registration failed:', err);
